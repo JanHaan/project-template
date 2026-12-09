@@ -53,8 +53,9 @@ def markdown_files(root: Path) -> list:
             if not any(part.startswith(".") and part != ".agents" and part != ".claude"
                        for part in path.relative_to(root).parts)
         ]
-    excluded = tuple(lib.load_config(root, local=False)["check"]["exclude"])
-    names = [name for name in names if not name.startswith(excluded)] if excluded else names
+    # The script tests' fixture project is a project of its own, checked where the tests place it.
+    excluded = ("scripts/tests/fixture/", *lib.load_config(root, local=False)["check"]["exclude"])
+    names = [name for name in names if not name.startswith(excluded)]
     seen, out = set(), []
     for name in sorted(names):
         real = (root / name).resolve()
@@ -200,10 +201,11 @@ def check_decisions(root, report):
                 report.add(rel, 0, f"lacks its `**{label}**` paragraph")
         pinned = lib.labelled(text, "Pinned by:") or ""
         paths = re.findall(r"`([^`\s]+)`", pinned)
-        if not paths and not pinned.startswith("not pinned:"):
+        unpinned = pinned.replace("`", "").startswith("not pinned:")
+        if not paths and not unpinned:
             report.add(rel, 0, "`**Pinned by:**` names the test or check that holds the decision as a path in "
-                               "backticks, or opens `not pinned:` and says why nothing can")
-        for path in paths:
+                               "backticks, or opens with the words not pinned: and says why nothing can")
+        for path in [] if unpinned else paths:
             if "/" in path or "." in path:
                 if not (root / path.split("::")[0]).exists():
                     report.add(rel, 0, f"pinned by `{path}`, which is not in the tree")

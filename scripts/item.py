@@ -15,7 +15,7 @@
     item.py finish NAME                      remove worktree and branch, keep the state
     item.py queue [--release NAME]           the promotion token
     item.py review NAME [--launch]           what a reviewer is asked; start one
-    item.py review NAME --by WHO --pass|--fail [--findings FILE]   record a review's verdict
+    item.py review NAME --commit SHA --by WHO --pass|--fail [--findings FILE]   record a review's verdict
     item.py report NAME                      a draft of the report
     item.py model [ROLE]                     the model and effort a role runs on, on this host
 
@@ -313,7 +313,7 @@ def cmd_start(clone: Clone, args) -> None:
         if not roadmap.ready(item):
             waiting = [dep for dep in item.depends if roadmap.items[dep].status != "complete"]
             raise Refusal(f"{name} waits for {', '.join(waiting)}, not complete at {base_ref}")
-        text = f"### {name} — {item.title}\n\n{item.text}"
+        text = f"### {name} — {item.title}\n\n{item.text}".replace("Status: planned", "Status: active", 1)
     branch = slug(name)
     worktree = clone.main_checkout.parent / f"{clone.main_checkout.name}-{branch}"
     if worktree.exists():
@@ -688,9 +688,12 @@ Write your findings to a file, most serious first, each with the file and
 line, what is wrong and how you know.  Then record the verdict, which is
 the whole of your authority here:
 
-    python3 scripts/item.py review {name} --by YOU --pass --findings FILE
-    python3 scripts/item.py review {name} --by YOU --fail --findings FILE
+    python3 scripts/item.py review {name} --commit {head[:12]} --by YOU --pass --findings FILE
+    python3 scripts/item.py review {name} --commit {head[:12]} --by YOU --fail --findings FILE
 
+The findings file may be anywhere; the tool keeps a copy with the item.
+The commit named is the one you were briefed on: if the branch has moved
+since, the tool refuses the verdict and you review the new head.
 Pass only a change you would promote as it stands.  A finding that need
 not hold up the promotion is still written down.
 """
@@ -727,6 +730,12 @@ def cmd_review(clone: Clone, args) -> None:
         return
     if not args.by:
         raise Refusal("a verdict names its reviewer: --by WHO")
+    if not args.commit:
+        raise Refusal("a verdict names the commit it judged, as the review's brief gives it: --commit SHA")
+    judged = git("rev-parse", "--verify", "-q", f"{args.commit}^{{commit}}", cwd=tree, check=False)
+    if judged != head:
+        raise Refusal(f"the verdict is for {args.commit}, and the branch is now at {head[:12]}: the change moved "
+                      f"while it was reviewed.  `item.py review {args.name}` gives the brief for the new head")
     reviews = clone.items / args.name / "reviews"
     reviews.mkdir(parents=True, exist_ok=True)
     findings = ""
@@ -957,7 +966,7 @@ def main() -> int:
     p.add_argument("--maintainer", action="store_true")
     p = sub.add_parser("finish"); p.add_argument("name")
     p = sub.add_parser("queue"); p.add_argument("--release")
-    p = sub.add_parser("review"); p.add_argument("name"); p.add_argument("--by"); p.add_argument("--findings")
+    p = sub.add_parser("review"); p.add_argument("name"); p.add_argument("--by"); p.add_argument("--findings"); p.add_argument("--commit")
     p.add_argument("--launch", action="store_true")
     p.add_argument("--pass", dest="passed", action="store_const", const=True)
     p.add_argument("--fail", dest="passed", action="store_const", const=False)

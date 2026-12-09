@@ -103,7 +103,7 @@ def skeleton(root: Path, kind: str, identity: str, args) -> str:
         )
     if kind == "question":
         return (
-            f"# {identity} — {args.title or 'TODO the question'}?\n\n"
+            f"# {identity} — {(args.title or 'TODO the question').rstrip('?')}?\n\n"
             f"Asked by {args.asked_by or 'TODO who'} on {today}.\n\n"
             "TODO what the maintainer needs to decide it: the facts, measured where they can be.\n\n"
             "**Options:**\n\n1. TODO\n2. TODO\n\n"
@@ -116,7 +116,8 @@ def skeleton(root: Path, kind: str, identity: str, args) -> str:
         f"Decided {today}.\n\n"
         "**Decision:** TODO the rule, stated so that it can be checked.\n\n"
         "**Alternative:** TODO what was not chosen, and why.\n\n"
-        "**Pinned by:** TODO the test or check that holds it, as a path in backticks, or `not pinned:` and why.\n"
+        "**Pinned by:** TODO the test or check that holds it, as a path in backticks and in the tree by this\n"
+        "commit; or the words not pinned: and why nothing can hold it.\n"
     )
 
 
@@ -134,7 +135,7 @@ def main() -> int:
     what.add_argument("--keep", nargs=2, metavar=("ROW", "WHY"))
     parser.add_argument("--file", action="store_true", help="write the record with its parts to fill in")
     parser.add_argument("--asked-by", help="the item, or what the work is, that asks a question")
-    parser.add_argument("--title")
+    parser.add_argument("--title", help="a decision's title, or a question without its question mark")
     args = parser.parse_args()
     try:
         root = Path(lib.git("rev-parse", "--show-toplevel", cwd=Path.cwd()))

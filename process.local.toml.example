@@ -1,6 +1,8 @@
 # Copy to process.local.toml, which Git ignores: what depends on this
 # host's subscriptions and orchestrator stays out of the repository.
-# Every table of process.toml may be overridden here.
+# Only these may be set here: [tiers], [launch] and [manager] launch.
+# Every other setting is the project's and goes in process.toml; the
+# tools refuse it here.
 
 [tiers]
 # The model each tier is on this host, as the launcher below wants it
@@ -15,9 +17,9 @@ second = ""            # another provider's model, for reviews
 # With Paseo's own CLI:
 # item = "paseo run --no-wait --cwd {cwd} --title {name} --provider {model} --thinking {effort} \"$(cat {prompt})\""
 # With Codex:
-# item = "codex exec -C {cwd} -m {model} \"$(cat {prompt})\""
+# item = "codex exec -C {cwd} -m {model} \"$(cat {prompt})\" < /dev/null"
 # A reviewer of another provider than the items' agents:
-# review = "codex exec -C {cwd} -m {model} \"$(cat {prompt})\""
+# review = "codex exec -C {cwd} -m {model} \"$(cat {prompt})\" < /dev/null"
 
 [manager]
 # launch = "paseo run --no-wait --cwd {cwd} --env ROADMAP_MANAGER=1 --provider {model} --thinking {effort} --title 'Roadmap manager, generation {generation}' \"$(cat {prompt})\""

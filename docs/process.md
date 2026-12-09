@@ -34,7 +34,9 @@ Use them in this order when they disagree: `SPEC.md`, the decisions,
 and the generated pages are derived: none decides anything.
 
 A decision records a rule that was a choice: what was chosen, the
-alternative, and the test or check that pins it. Write one whenever a
+alternative, and the test or check that pins it, which is in the tree by
+the same commit; a decision nothing can pin, one about the order of
+work for instance, says `not pinned:` and why. Write one whenever a
 later session could reasonably choose the other way; without the
 alternative on record, it will. A decision is not edited to reverse it: a
 new one supersedes it, and before reviving a rejected idea, read the
@@ -160,10 +162,12 @@ before promotion:
 | `all` | every item and every piece of named work |
 
 `python3 scripts/item.py review NAME` prints the reviewer's brief: what
-was asked, the diff, and what to judge; `--launch` starts a reviewer with
-it. The reviewer changes nothing, writes its findings to a file and
-records the verdict, `item.py review NAME --by WHO --pass --findings
-FILE` or `--fail`. `promote` refuses a candidate that needs a review and
+was asked, the command that shows the diff, and what to judge; `--launch`
+starts a reviewer with it. The reviewer changes nothing, writes its
+findings to a file and records the verdict for the commit it was briefed
+on, `item.py review NAME --commit SHA --by WHO --pass --findings FILE` or
+`--fail`. The author leaves the branch alone while it is reviewed: a
+verdict for a commit the branch has moved past is refused. `promote` refuses a candidate that needs a review and
 has no pass, and writes the pass into the promoted commit's note.
 
 A verdict is about the change against main. It holds through a merge of
@@ -458,6 +462,9 @@ A project started from the template shares its history, so the
 template's later changes arrive by a merge: `python3 scripts/template.py
 update`, run as named work in its own worktree, merges them into whatever
 the project has tuned and stops on a real conflict.
+`template.py update --check` says from any checkout whether there is
+anything to merge. Named work that turns out to change nothing is ended
+with `item.py finish NAME`, which accepts a branch that equals main.
 
 The process is the product's too: a change to this file, `check.py`,
 `scripts/item.py` or the skill is an item or named work, gates as a batch

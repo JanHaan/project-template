@@ -25,6 +25,7 @@ none of which remembers the last.
 | `check.py` | every cheap textual invariant of those documents |
 | `scripts/item.py` | carries an item from its start to main and keeps its state on disk |
 | `scripts/next_id.py` | gives out decision, row and question numbers |
+| `scripts/py` | runs the tools with the host's Python, or the pinned environment's where there is none |
 | `scripts/template.py` | makes a fresh clone the project's own, and merges the template's later changes |
 | `scripts/sharedstate.py` | the token, the numbers and each item's state as refs on the remote, shared between clones |
 | `scripts/manager.py` | the roadmap manager's generations, ledger, handoffs and wait, kept outside any session |
@@ -55,30 +56,42 @@ ends with a report whose claims name evidence a reader can check.
 In an empty directory, give an agent this:
 
 > Clone TEMPLATE-URL into this directory and run
-> `python3 scripts/template.py init "NAME"` in it. Then read `AGENTS.md`
-> and `docs/environments.md`, and start the roadmap's first item:
-> `python3 scripts/item.py start R1.10`.
+> `scripts/py scripts/template.py init "NAME" --origin PROJECT-URL` in it.
+> Then read `AGENTS.md`, `docs/environments.md` and
+> `.agents/skills/change/SKILL.md`, and start the roadmap's first item:
+> `scripts/py scripts/item.py start R1.10`.
 
-By hand it is the same three steps:
+By hand it is the same steps:
 
 ```sh
-git clone TEMPLATE-URL . && python3 scripts/template.py init "NAME"
-git remote add origin PROJECT-URL && git push -u origin main
-python3 scripts/item.py start R1.10
+git clone TEMPLATE-URL . && scripts/py scripts/template.py init "NAME" --origin PROJECT-URL
+scripts/py scripts/item.py start R1.10
 ```
+
+`scripts/py` runs the host's `python3`, or the pinned environment's where
+the host has none; the documents write `python3` for short. The tools
+need Python 3.11 or later and Git.
 
 `init` keeps the clone's history and renames its remote to `template`,
 so the project and the template share an ancestor and
-`python3 scripts/template.py update` can later merge the template's
-changes into whatever the project has tuned. The tools need Python 3.11
-or later and Git; `nix develop` provides both.
+`scripts/py scripts/template.py update` can later merge the template's
+changes into whatever the project has tuned. With `--origin` it adds the
+project's own remote, records it in `process.toml` in the same commit and
+pushes, so the first item already shares its state through it. Without
+it the project works from this clone alone until a remote is set.
 
-The roadmap's first phase is the instantiation: its two items name the
-product, begin its documents and put its build and tests into the gate.
-`python3 check.py` notes each part still marked `TEMPLATE:`. The first
-question under `roadmap/questions/` is the maintainer's to answer:
-whether to start with batches. Keep the process's own tests in the gate;
-they are the controls that show each rule still refuses what it should.
+A session started before the clone existed has neither the session hook
+nor the skills: the harness read its settings from an empty directory.
+That first session reads the skill files itself, as above; every later
+session, started in the clone or in an item's worktree, gets both.
+
+The roadmap's first phase is the instantiation: its first item names and
+specifies the product and writes its first slice, its second puts the
+product's build and tests into the gate. `python3 check.py` notes each
+part still marked `TEMPLATE:`. The first question under
+`roadmap/questions/` is the maintainer's to answer: whether to start with
+batches. The process's own tests stay in the gate; they run on a fixture
+project of their own, so they keep passing whatever the project writes.
 
 ## What it does not have
 

@@ -128,28 +128,36 @@ The first phase of every project started from this template. Its items
 replace the template's placeholders with the product's own text and
 checks; `python3 check.py` notes each part still marked `TEMPLATE:`.
 
-### R1.10 — The product named and its documents begun
+### R1.10 — The product named, specified and begun
 
 Status: planned
 Depends on: none
 
-Name the product in `process.toml` and `README.md`, write the scope
-paragraphs above, the first sections of `SPEC.md`, the orientation in
-`handoff.md` and the inventory in `docs/capabilities.md`, and choose the
-register's families.
-Exit evidence: `python3 check.py` prints no `still the template's` note.
+Write what the product is: `README.md`, the scope paragraphs of this
+file's "Authority and scope", the first rules of `SPEC.md`, the
+orientation in `handoff.md`, the repository state and design constraints
+in `AGENTS.md`, and the register's families in `process.toml`. Write the
+first slice of the product that those rules describe, with the tests that
+pin them, and list it in `docs/capabilities.md`: a decision names the
+test that pins it, and that test is in the tree by the same commit.
+Exit evidence: the product's first tests pass, and the only `still the
+template's` note `python3 check.py` prints is the one for the commands
+in `AGENTS.md`.
 
 ### R1.20 — The product's own gate
 
 Status: planned
 Depends on: R1.10
 
-The product's build, tests and lints join `process.toml`'s gate commands,
-the pinned environment in `flake.nix` provides what they need, and CI runs
-the same commands. Q-1 decides whether the project starts in batches, and
-SR-1 says what a remote gate would need.
+The product's build, tests and lints join `process.toml`'s gate commands
+beside the process's own tests, `AGENTS.md` lists them and how to select
+one test, and the pinned environment in `flake.nix` provides what they
+need. Where the project has CI, it runs the same commands. Q-1 decides
+whether the project starts in batches, and SR-1 says what a remote gate
+would need.
 Exit evidence: a gate run, recorded by `item.py gate`, that builds and
-tests the product; the CI workflow passing on the same commit.
+tests the product, with no `still the template's` note left; and, where
+the project has CI, its workflow passing on the same commit.
 
 ### R1 gate
 

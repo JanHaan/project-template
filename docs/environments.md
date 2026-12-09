@@ -7,10 +7,15 @@ is started and how it learns where it stands.
 
 ## Before any of them
 
-- The tools need Python 3.11 or later and Git on `PATH`. `nix develop`
-  provides both; on a host without a system Python, start the harness
-  from inside `nix develop`, or the session hook finds no `python3` and
-  silently prints nothing.
+- The tools need Python 3.11 or later and Git. `scripts/py` runs the
+  host's `python3`, or the pinned environment's through `nix develop`
+  where the host has none, as on NixOS; use it wherever these guides
+  write `python3`, since an agent's shell keeps no environment between
+  commands. The session hook goes through it too.
+- An item's worktree is a sibling of the clone, `../CLONE-r1-10` for the
+  item `R1.10`. A harness that returns to its starting directory after
+  each command needs `cd WORKTREE &&` before each one; a session opened
+  in the worktree does not.
 - The tree must be committed once: `item.py` makes worktrees from the
   main branch.
 - An item's state lives in the clone's Git directory, so everything that
@@ -74,6 +79,14 @@ hook is skipped without a word in the session.
   codex exec -C ../project-r1-10 "$(cat "$(git rev-parse --git-common-dir)/items/R1.10/brief.md")"
   ```
 
+- **Starting in an empty directory.** The sandbox shows protected,
+  empty `.git`, `.agents` and `.codex` entries in the working directory
+  that are not on disk, so `git clone URL .` is refused as "not an empty
+  directory" until it runs with approval, outside the sandbox.
+- **Nix.** Inside the sandbox `nix develop` cannot reach the Nix daemon
+  or write its fetcher cache, so on a host without a system Python every
+  call of the tools needs approval. Run such a host's Codex sessions
+  with full access, or give them a `python3` on `PATH`.
 - **The sandbox.** Under Codex's workspace sandbox a session in a
   worktree cannot write the clone's Git directory, which holds the
   worktree's own index and the item's state: `git add`, `git commit`,
@@ -157,7 +170,10 @@ launcher wants it. `python3 scripts/item.py model` then lists what every
 role runs on, `item.py start ITEM --launch` starts the item's agent on
 the `item` role's model with the `[launch]` command you set there,
 `item.py review NAME --launch` starts a reviewer on the `second` tier,
-meant for a model of another provider than the one that writes, and
+meant for a model of another provider than the one that writes (when
+that provider cannot be reached, start the reviewer by hand on the
+standard tier with the brief `item.py review NAME` prints, and say so in
+the report), and
 `manager.py handoff FILE --launch` does the same for the manager. The
 file is ignored by Git: accounts, plans and model names stay on the host.
 [Models and cost](process.md#models-and-cost) says which role does what.

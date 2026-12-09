@@ -27,6 +27,9 @@ class Template(TreeCase):
         self.commit(project, "the product's orientation")
         (self.root / "docs/new-guide.md").write_text("# A new guide\n")
         self.commit(self.root, "the template gains a guide")
+        looked = run(*tool, "update", "--check", cwd=project).stdout
+        self.assertIn("1 commit(s) to merge", looked)
+        self.assertFalse((project / "docs/new-guide.md").exists())
         updated = run(*tool, "update", cwd=project)
         self.assertIn("the template gains a guide", updated.stdout)
         self.assertTrue((project / "docs/new-guide.md").exists())
@@ -41,6 +44,33 @@ class Template(TreeCase):
         conflict = run(*tool, "update", cwd=project, check=False)
         self.assertEqual(conflict.returncode, 1)
         self.assertIn("conflict with the project's in:\nSPEC.md", conflict.stderr)
+
+
+    def test_init_with_an_origin_shares_the_state_from_the_first_item(self):
+        project = self.base / "product"
+        origin = self.base / "product.git"
+        run("git", "clone", "-q", self.root, project, cwd=self.base)
+        run("git", "init", "-q", "--bare", "-b", "main", origin, cwd=self.base)
+        started = run(sys.executable, "scripts/template.py", "init", "Product", "--origin", origin, cwd=project)
+        self.assertIn("main is pushed", started.stdout)
+        self.assertIn('remote = "origin"', (project / "process.toml").read_text())
+        self.assertEqual(run("git", "status", "--porcelain", cwd=project).stdout, "")
+        run(sys.executable, "scripts/item.py", "start", "first", "--work", "x", cwd=project)
+        refs = run("git", "for-each-ref", "--format=%(refname)", "refs/process/", cwd=origin).stdout
+        self.assertIn("refs/process/items/first", refs)
+        self.assertIn("refs/process/numbers", refs)
+
+    def test_a_question_title_gets_one_question_mark_and_an_unpinned_decision_is_accepted(self):
+        run(sys.executable, "scripts/next_id.py", "--question", "--file", "--asked-by", "x", "--title", "Is it so?",
+            cwd=self.root)
+        written = sorted((self.root / "roadmap/questions").glob("Q-*.md"))[-1].read_text()
+        self.assertIn("Is it so?\n", written)
+        self.assertNotIn("??", written)
+        (self.root / "docs/decisions/D-9.md").write_text(
+            "# D-9 — A rule\n\n**Decision:** so.\n\n**Alternative:** otherwise.\n\n"
+            "**Pinned by:** `not pinned:` it orders the work and no test can hold that.\n")
+        run(sys.executable, "check.py", "--generate", cwd=self.root, check=False)
+        self.assertNotIn("D-9", self.check().stderr)
 
 
 if __name__ == "__main__":

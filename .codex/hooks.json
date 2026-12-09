@@ -7,9 +7,9 @@
         "hooks": [
           {
             "type": "command",
-            "timeout": 90,
+            "timeout": 180,
             "additionalContextLimit": 8000,
-            "command": "r=$(git rev-parse --show-toplevel 2> /dev/null) && [ -f \"$r/scripts/session_hook.py\" ] && command -v python3 > /dev/null || exit 0; exec python3 \"$r/scripts/session_hook.py\"",
+            "command": "r=$(git rev-parse --show-toplevel 2> /dev/null) || exit 0; [ -x \"$r/scripts/py\" ] && [ -f \"$r/scripts/session_hook.py\" ] || exit 0; exec \"$r/scripts/py\" \"$r/scripts/session_hook.py\"",
             "statusMessage": "Reading where this session's work stands"
           }
         ]

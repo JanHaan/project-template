@@ -179,16 +179,21 @@ class Alone(TreeCase):
         self.assertIn("You review guarded and change nothing", asked.stdout)
         self.assertIn("review is required", asked.stderr)
         self.assertIn("names its reviewer", self.item("review", "guarded", "--pass", check=False).stderr)
-        self.assertIn("comes with its findings", self.item("review", "guarded", "--by", "r", "--fail", check=False).stderr)
+        self.assertIn("comes with its findings",
+                      self.item("review", "guarded", "--commit", "HEAD", "--by", "r", "--fail", check=False).stderr)
         findings = self.base / "findings.md"
         findings.write_text("1. guarded/file.txt:1 says one and should say two.\n")
-        self.item("review", "guarded", "--by", "reviewer", "--fail", "--findings", findings)
+        judged = run("git", "rev-parse", "HEAD", cwd=tree).stdout.strip()
+        self.assertIn("names the commit it judged", self.item("review", "guarded", "--by", "r", "--pass", check=False).stderr)
+        self.item("review", "guarded", "--commit", judged, "--by", "reviewer", "--fail", "--findings", findings)
         self.assertIn("needs a passed review", self.item("promote", "guarded", check=False).stderr)
 
         # The fix is a new change; a pass on it holds through a merge of main.
         (tree / "guarded/file.txt").write_text("two")
         self.commit(tree, "say two")
-        self.item("review", "guarded", "--by", "reviewer", "--pass")
+        moved = self.item("review", "guarded", "--commit", judged, "--by", "reviewer", "--pass", check=False)
+        self.assertIn("the change moved while it was reviewed", moved.stderr)  # a verdict on the old head lets nothing through
+        self.item("review", "guarded", "--commit", "HEAD", "--by", "reviewer", "--pass")
         self.item("merge-main", "guarded")
         self.item("gate", "guarded")
         self.item("promote", "guarded")

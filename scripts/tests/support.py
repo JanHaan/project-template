@@ -11,6 +11,11 @@ import unittest
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[2]
+FIXTURE = Path(__file__).resolve().parent / "fixture"
+# What the template owns and a project keeps as it is: the tools, the
+# skills, the hooks and the process's own two guides.
+TOOLING = ("check.py", "scripts/", ".agents/", ".claude/", ".codex/", ".gitignore",
+           "process.local.toml.example", "docs/process.md", "docs/environments.md")
 ENV = {
     **os.environ,
     "GIT_AUTHOR_NAME": "test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
@@ -36,23 +41,34 @@ class TreeCase(unittest.TestCase):
         self.base = Path(tempfile.mkdtemp(prefix="process-test-")).resolve()
         self.addCleanup(shutil.rmtree, self.base, True)
         self.root = self.base / "project"
+        # The tools under test come from this tree; the documents they are
+        # tested on come from the fixture project, so that a project's own
+        # roadmap, specification and records never decide a test's result.
         listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=SOURCE, text=True,
                                 capture_output=True, check=True).stdout.split("\n")
         for name in filter(None, listed):
-            source = SOURCE / name
-            if not (source.exists() or source.is_symlink()):
-                continue
-            target = self.root / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            if source.is_symlink():
-                os.symlink(os.readlink(source), target)
-            else:
-                shutil.copy2(source, target)
+            if name.startswith(TOOLING):
+                self.place(SOURCE / name, self.root / name)
+        for source in sorted(FIXTURE.rglob("*")):
+            if source.is_file():
+                self.place(source, self.root / source.relative_to(FIXTURE))
+        os.symlink("AGENTS.md", self.root / "CLAUDE.md")
+        run(sys.executable, "check.py", "--generate", cwd=self.root)
         (self.root / "process.toml").write_text(
             f'[process]\nbatches = {"true" if self.batches else "false"}\n'
             f'[gate]\ncommands = ["{sys.executable} check.py"]\nalone = ["process.toml"]\n')
         run("git", "init", "-q", "-b", "main", ".", cwd=self.root)
         self.commit(self.root, "the tree")
+
+    @staticmethod
+    def place(source, target):
+        if not (source.exists() or source.is_symlink()):
+            return
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if source.is_symlink():
+            os.symlink(os.readlink(source), target)
+        else:
+            shutil.copy2(source, target)
 
     def commit(self, tree, message):
         run("git", "add", "-A", cwd=tree)

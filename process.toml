@@ -62,7 +62,8 @@ deep = ""              # the strongest model, rationed: small contexts only
 standard = ""          # the default for work that needs judgement
 fast = ""              # reading, searching, mechanical edits
 small = ""             # lookups and conversions
-second = ""            # a model of another provider than `standard`, for reviews; empty runs them on `standard`
+second = ""            # a model of another provider than `standard`, for reviews; empty runs them on `standard`,
+                       # as does a reviewer started by hand when the second provider cannot be reached
 
 [roles]
 manager  = { tier = "standard", effort = "medium" }   # the session that runs the roadmap

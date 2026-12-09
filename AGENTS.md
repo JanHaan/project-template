@@ -19,7 +19,7 @@ or not a skill is selected.
 ## Commands
 
 ```sh
-nix develop                              # the pinned environment, where the host has nix
+scripts/py check.py                      # python3, or the pinned environment's where the host has none
 python3 check.py                         # every document invariant
 python3 check.py --generate              # rewrite the generated pages
 python3 -m unittest discover -s scripts/tests
