@@ -184,7 +184,7 @@ def check_questions(root, report):
         if re.fullmatch(r"(?i)(option )?\d+\.?", default.strip()):
             report.add(rel, 0, "the default says what it is in words, not by its option number alone")
         if found["answer_like"] and not found["answered"]:
-            report.add(rel, 0, "an answer opens `**Answer (YYYY-MM-DD, the maintainer):**`")
+            report.add(rel, 0, "an answer opens `**Answer (YYYY-MM-DD, WHO):**`, WHO being the maintainer or whoever answers for them")
         if "TODO" in text:
             report.add(rel, 0, "a part is still `TODO`")
 

@@ -846,9 +846,6 @@ def cmd_promote(clone: Clone, args) -> None:
     head, run, members = promotion_checks(clone, state, args.maintainer)
     if git("branch", "--show-current", cwd=clone.main_checkout) != clone.main or not clone.clean(clone.main_checkout):
         raise Refusal(f"the main checkout {clone.main_checkout} must be on {clone.main} and clean")
-    if args.dry_run:
-        print(f"{args.name} may be promoted: {head[:12]}, gate passed at {run['at']}")
-        return
     note = (f"Gate: passed on tree {run['tree']} at {run['at']}\n"
             f"Commands: {'; '.join(run['commands'])}\nCandidate: {args.name} ("
             + ", ".join(m["name"] for m in members) + ")")
@@ -857,6 +854,16 @@ def cmd_promote(clone: Clone, args) -> None:
         if review:
             note += f"\nReview: {member['name']} passed by {review['by']} at {review['at']}"
     # (read before main moves: a review is of the change against main)
+    for member in members:  # a stated default is not approval: say what is still asked
+        for identity in lib.identities(Path(state["worktree"]), lib.QUESTION_DIR):
+            found = lib.question_parts((Path(state["worktree"]) / lib.QUESTION_DIR / f"{identity}.md").read_text())
+            if not found["answered"] and f"Asked by {member['name']} " in found["asked"]:
+                waits = lib.one_line(found["parts"]["What waits on the answer:"] or "")
+                print(f"note: {identity}, asked by {member['name']}, is not answered; what waits on it: {waits}  "
+                      f"If that is this promotion, it waits: stop here.", file=sys.stderr)
+    if args.dry_run:
+        print(f"{args.name} may be promoted: {head[:12]}, gate passed at {run['at']}")
+        return
     clone.take_token(args.name, "promotion")
     # The remote is the one main will name once the candidate has landed: a
     # candidate that sets the project's remote is pushed to it.

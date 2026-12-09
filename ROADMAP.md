@@ -58,7 +58,9 @@ budget: what now exists and the evidence for it, by name. The reasoning
 goes in the commits and in the decisions under `docs/decisions/`; the
 roadmap does not narrate. The gate's pass on the promoted tree is recorded
 as a note on the promoted commit (D-2), `git notes --ref=gate show COMMIT`.
-A phase's gate is claimed when all its items have their exit evidence.
+A phase's gate is claimed when all its items have their exit evidence:
+the change that completes the last item adds one line under the gate's
+heading, `Claimed: ` and the commit or date.
 
 **Authority.** An item's agent decides everything inside its item, checks
 it with the exact tests for what it touches, commits it complete on its
@@ -110,7 +112,8 @@ option's number alone; and `What waits on the answer:`, the work it holds
 up or `nothing`. The asker carries on with the default and with everything
 the answer cannot change; a stated default is not approval for an action
 that needs the answer. A question closes with one paragraph, `**Answer
-(YYYY-MM-DD, the maintainer):**`, in the maintainer's words, and where the
+(YYYY-MM-DD, the maintainer):**`, in the maintainer's words (or naming
+whoever the maintainer had answer it), and where the
 answer is a rule, a decision under `docs/decisions/`. A decision reopened
 is a new question. `roadmap/register.md` lists the open ones with their
 defaults.

@@ -458,7 +458,8 @@ def labelled(text: str, label: str) -> str | None:
     return match.group(1).strip() if match else None
 
 
-ANSWER_RE = re.compile(r"^\*\*Answer \((\d{4}-\d{2}-\d{2}), the maintainer\):\*\*", re.M)
+# Who answered is named: the maintainer, or whoever the maintainer gave the question to.
+ANSWER_RE = re.compile(r"^\*\*Answer \((\d{4}-\d{2}-\d{2}), [^)\n]+\):\*\*", re.M)
 
 
 def question_parts(text: str) -> dict:

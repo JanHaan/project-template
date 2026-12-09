@@ -92,6 +92,19 @@ class Generations(TreeCase):
         path.write_text(path.read_text() + "\n**Answer (2026-01-02, the maintainer):** option 1.\n")
         self.assertIn("changed: project/Q-1.md (answered)", self.manager("wait", "--timeout", "5").stdout)
 
+    def test_the_brief_lists_a_question_still_on_an_items_branch(self):
+        self.manager("begin")
+        self.item("start", "extra", "--work", "ask something")
+        tree = self.worktree("extra")
+        (tree / "roadmap/questions/Q-50.md").write_text(
+            (self.root / "roadmap/questions/Q-1.md").read_text().replace("Q-1", "Q-50").replace("the fixture on", "extra on"))
+        said = self.manager("brief").stdout.split("## Open questions")[1]
+        self.assertIn("Q-50 (on extra's branch", said)
+        run(sys.executable, "check.py", "--generate", cwd=tree)
+        self.commit(tree, "a question")
+        self.item("gate", "extra")
+        self.assertIn("note: Q-50, asked by extra, is not answered", self.item("promote", "extra", "--dry-run").stderr)
+
     def test_the_launch_command_starts_the_successor(self):
         with (self.root / "process.toml").open("a") as handle:
             handle.write('[manager]\nlaunch = "cp {prompt} {cwd}/launched-{generation}.md"\n')

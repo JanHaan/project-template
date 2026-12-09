@@ -189,6 +189,16 @@ def brief(manager: Manager) -> str:
     reports = manager.reports()
     register = manager.main_checkout / lib.REGISTER_PAGE
     questions = register.read_text().split("## Open questions", 1)[-1].strip() if register.exists() else ""
+    on_main = {path.name for path in (manager.main_checkout / lib.QUESTION_DIR).glob("Q-*.md")}
+    for state_file in sorted(manager.items.glob("*/state.json")):  # asked on a branch, not yet on main
+        state = json.loads(state_file.read_text())
+        for path in sorted((Path(state["worktree"]) / lib.QUESTION_DIR).glob("Q-*.md")):
+            found = lib.question_parts(path.read_text())
+            if path.name not in on_main and not found["answered"]:
+                questions += (f"\n| {path.stem} (on {state['name']}'s branch, {path}): "
+                              f"{lib.one_line(found['heading'].split(' — ', 1)[-1])} | {lib.one_line(found['asked'])} "
+                              f"| {lib.one_line(found['parts']['Default until answered:'] or '')} "
+                              f"| {lib.one_line(found['parts']['What waits on the answer:'] or '')} |")
     parts = [
         f"# Roadmap manager, generation {generation}",
         "You run the roadmap of this clone and do no item work.  Read the roadmap-manager skill\n"

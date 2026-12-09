@@ -39,7 +39,8 @@ the same commit; a decision nothing can pin, one about the order of
 work for instance, says `not pinned:` and why. Write one whenever a
 later session could reasonably choose the other way; without the
 alternative on record, it will. A decision is not edited to reverse it: a
-new one supersedes it, and before reviving a rejected idea, read the
+new one supersedes it, and the old one gains one paragraph,
+`**Superseded by:** D-9`, which the generated index shows, and before reviving a rejected idea, read the
 decision that rejected it.
 
 ## Who decides
@@ -242,7 +243,12 @@ The agent whose work the answer decides asks, and takes the answer; no
 session relays it. The answer is written into the file in the
 maintainer's words, with its date, and becomes a decision where it is a
 rule. `roadmap/register.md` lists the open questions with their defaults:
-that table is what a report to the maintainer quotes.
+that table is what a report to the maintainer quotes. A question asked
+on an item's branch reaches that page when the item lands; until then the
+manager's brief lists it from the branch, and `promote` names every
+unanswered question its candidate asked. When what waits on a question is
+the promotion itself, the item says `Promotion: maintainer` or is
+`blocked` on it.
 
 ## The register and friction
 
@@ -469,7 +475,8 @@ the project has tuned and stops on a real conflict.
 anything to merge. A project's first update usually conflicts in
 `README.md`, which every project rewrites: keep the project's text. A
 merge that is clean in Git can still leave an item's text and its `Done:`
-paragraph disagreeing, so read the roadmap after it. Named work that turns out to change nothing is ended
+paragraph disagreeing, or keep a local workaround for something the
+update fixed, so read the roadmap and `process.toml` after it. Named work that turns out to change nothing is ended
 with `item.py finish NAME`, which accepts a branch that equals main.
 
 The process is the product's too: a change to this file, `check.py`,

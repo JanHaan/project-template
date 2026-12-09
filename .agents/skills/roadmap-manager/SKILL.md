@@ -64,7 +64,8 @@ NAME`, the gate's log).
 
 ## The ledger
 
-`manager.py brief` shows where it is. It holds only what no tool records:
+It is `ledger.md` in the manager's state directory, which
+`manager.py brief` names. It holds only what no tool records:
 which agent carries which item, the order of batches and gates, and what
 you owe the maintainer or an agent. Edit it in place and delete what is
 settled; it is not a log.
