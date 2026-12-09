@@ -43,15 +43,19 @@ the next step. Check that `pwd` and the branch are the brief's.
 6. **Gate and promote**, when `process.toml` says items gate alone or the
    change is to the gate's own machinery: `item.py gate ITEM`, read the
    log on a failure, then `item.py promote ITEM` (`--dry-run` first if
-   unsure). If main moved, `item.py merge-main ITEM` and gate the merged
-   tree. In batches, stop after step 5 and report the branch and head:
+   unsure). If main moved, `item.py merge-main ITEM`, resolve what
+   conflicts in your own worktree, and review and gate the merged tree;
+   `item.py resume` says when this is the next step. In batches, stop after step 5 and report the branch and head:
    [a batch](../../../docs/process.md#batches-and-the-promotion-token)
    takes it, and you leave the branch alone from then on, fixing only
    what the batch's integrator routes to you.
-7. **Finish**: `item.py finish ITEM`, from the main checkout, once it has
-   landed.
-8. **Report** in [the report form](report.md); `item.py report ITEM`
-   drafts it.
+7. **Report** in [the report form](report.md); `item.py report ITEM`
+   drafts it. Write it to `report.md` in the item's state directory, as
+   the brief says; that file is the item's own agent's to write, and no
+   other session overwrites it.
+8. **Finish**: `item.py finish ITEM`, from the main checkout, once it has
+   landed. The state, logs, reviews and report are kept; `item.py resume
+   ITEM` and `report ITEM` still read them.
 
 An item that says `Promotion: maintainer` stops at the passed candidate:
 report it. Releases and versions are never covered.

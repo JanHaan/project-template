@@ -20,7 +20,9 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          # The oldest Python the tools support, so that the gate shows they
+          # still run on it; a developer's pinned environment may be newer.
+          python-version: "3.11"
       - name: Run the gate's commands
         run: |
           git config user.name gate

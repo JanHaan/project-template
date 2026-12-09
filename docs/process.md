@@ -69,8 +69,8 @@ not carry permission to implement or publish them.
 | gate | `python3 scripts/item.py gate NAME` | `process.toml`'s gate commands on the head, recorded by tree |
 | review, where required | `python3 scripts/item.py review NAME` | the reviewer's brief; then its verdict recorded against the change |
 | promote | `python3 scripts/item.py promote NAME` | main fast-forwarded to the tested tree, the pass noted on it |
-| finish | `python3 scripts/item.py finish NAME` | worktree and branch removed, the state kept |
-| report | `python3 scripts/item.py report NAME` | a draft of [the report](../.agents/skills/change/report.md) |
+| report | `python3 scripts/item.py report NAME` | a draft of [the report](../.agents/skills/change/report.md), saved in the item's state |
+| finish | `python3 scripts/item.py finish NAME` | worktree and branch removed; the state, logs, reviews and report kept and still readable |
 
 `item.py` does every step that needs no judgement and refuses what these
 rules forbid, saying what to do instead; `python3 scripts/item.py --help`
@@ -128,7 +128,10 @@ adds a check is held to that check, and no file outside the tree can
 alter the gate. It is the complete check: the
 product's build, its whole test suite, its lints, `check.py` and the
 script tests. CI runs the same commands, and a check that exists only in
-CI or only locally is a defect of the gate.
+CI or only locally is a defect of the gate. The commands are the same
+there, the interpreter need not be: the workflow runs the oldest Python
+the tools support and a pinned environment may give a newer one, so a
+local pass does not show the other.
 
 A pass is evidence about one tree (D-1). `item.py gate` records the head's
 tree hash with the result and the log's path; a tree that already passed
@@ -463,12 +466,17 @@ template's later changes arrive by a merge: `python3 scripts/template.py
 update`, run as named work in its own worktree, merges them into whatever
 the project has tuned and stops on a real conflict.
 `template.py update --check` says from any checkout whether there is
-anything to merge. Named work that turns out to change nothing is ended
+anything to merge. A project's first update usually conflicts in
+`README.md`, which every project rewrites: keep the project's text. A
+merge that is clean in Git can still leave an item's text and its `Done:`
+paragraph disagreeing, so read the roadmap after it. Named work that turns out to change nothing is ended
 with `item.py finish NAME`, which accepts a branch that equals main.
 
 The process is the product's too: a change to this file, `check.py`,
 `scripts/item.py` or the skill is an item or named work, gates as a batch
 of one, and is made between items, never underneath a running one, which
-keeps the steps it started with. A new mechanical rule comes with a
+keeps the steps it started with. The exception is a fix for what blocks a
+running item: it lands as named work, and the blocked item then merges
+main. A new mechanical rule comes with a
 control in `scripts/tests/` that shows its refusal firing. When a rule and
 a tool disagree, that is friction: fix one of them in the same change.

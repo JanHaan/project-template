@@ -152,12 +152,13 @@ Depends on: R1.10
 The product's build, tests and lints join `process.toml`'s gate commands
 beside the process's own tests, `AGENTS.md` lists them and how to select
 one test, and the pinned environment in `flake.nix` provides what they
-need. Where the project has CI, it runs the same commands. Q-1 decides
+need. Where a CI host runs the project's workflow, it runs the same
+commands; the workflow file alone, with no host running it, is not CI. Q-1 decides
 whether the project starts in batches, and SR-1 says what a remote gate
 would need.
 Exit evidence: a gate run, recorded by `item.py gate`, that builds and
 tests the product, with no `still the template's` note left; and, where
-the project has CI, its workflow passing on the same commit.
+a CI host runs the workflow, that run passing on the same commit.
 
 ### R1 gate
 

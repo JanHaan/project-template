@@ -76,8 +76,14 @@ def cmd_init(root: Path, args) -> int:
     git("commit", "-q", "-m", f"Start {args.name} from the project template at {commit[:12]}", cwd=root)
     print(f"{args.name} starts from the template at {commit[:12]}; the template's remote is now `{remote}`.")
     if args.origin:
-        git("push", "-q", "-u", "origin", main, cwd=root)
-        print(f"`origin` is {args.origin}; {main} is pushed, and the project's state is shared through it.")
+        pushed = git("push", "-q", "-u", "origin", main, cwd=root, check=False) is not None and \
+            git("rev-parse", "-q", "--verify", f"origin/{main}", cwd=root, check=False) == git("rev-parse", "HEAD", cwd=root)
+        if pushed:
+            print(f"`origin` is {args.origin}; {main} is pushed, and the project's state is shared through it.")
+        else:
+            print(f"`origin` is {args.origin}, but the push to it failed.  The project is initialized and the "
+                  f"setting is committed; once the remote can be reached, finish with:\n"
+                  f"     git push -u origin {main}", file=sys.stderr)
         first = "Next:"
     else:
         first = f"""Next, without a remote of its own the project's state stays in this clone.  To share it later:

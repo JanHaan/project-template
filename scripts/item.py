@@ -73,10 +73,17 @@ class Clone:
     def state_path(self, name: str) -> Path:
         return self.items / name / "state.json"
 
-    def load(self, name: str) -> dict:
+    def home(self, name: str) -> Path:
+        """An item's state directory: the running one, or the kept one once it is finished."""
+        done = self.items / "done" / name
+        return done if done.is_dir() and not (self.items / name).is_dir() else self.items / name
+
+    def load(self, name: str, finished: bool = False) -> dict:
         path = self.state_path(name)
         if not path.exists():
             done = self.items / "done" / name / "state.json"
+            if done.exists() and finished:  # reading a finished item is always allowed
+                return {**json.loads(done.read_text()), "finished": True}
             if done.exists():
                 raise Refusal(f"{name} is finished; its state is kept in {done.parent}")
             raise Refusal(f"no running item, work or batch is named {name}; `item.py status` lists them")
@@ -282,9 +289,10 @@ Check it with the exact tests for what it touches, close it by the
 checklist in docs/process.md, commit it complete on its branch, then
 {ending}.
 End with one message in the report form (.agents/skills/change/report.md),
-and write the same text to {clone.items / state['name'] / 'report.md'}: whoever
+and write the same text to {clone.items / state['name'] / 'report.md'} before you
+finish the item (finish keeps that directory under items/done/): whoever
 runs the roadmap may be a later session than the one that started you, and
-reads it there.
+reads it there.  That file is yours alone to write.
 A decision that is the maintainer's is a question file, never only a line
 in the report: carry on with its default and with everything its answer
 cannot change.
@@ -359,6 +367,8 @@ def cmd_start(clone: Clone, args) -> None:
 def next_step(clone: Clone, state: dict) -> str:
     tree = Path(state["worktree"])
     name = state["name"]
+    if state.get("finished"):
+        return f"nothing: it is finished, and its state, logs and report are kept in {clone.home(name)}"
     if not tree.exists():
         return f"the worktree is gone; `item.py finish {name}` if the work landed, else restore it"
     if state.get("promoted"):
@@ -369,6 +379,12 @@ def next_step(clone: Clone, state: dict) -> str:
         return "uncommitted changes: finish and commit the work"
     head = clone.head(tree)
     passed = passing_gate(clone, clone.tree_of(head))
+    complete = state["kind"] != "item" or getattr(
+        lib.parse_roadmap((tree / lib.ROADMAP).read_text(), clone.config).items.get(name), "status", "") == "complete"
+    main_ref = f"{clone.remote}/{clone.main}" if clone.remote else clone.main
+    if complete and not clone.is_ancestor(main_ref, head):  # a pass on this tree could not be promoted
+        return (f"{clone.main} moved since this branch took it: `item.py merge-main {name}`, then review where "
+                "required and gate the merged tree")
     if state["kind"] == "batch":
         if not state["members"]:
             return f"`item.py batch add {name} MEMBER ...`"
@@ -386,9 +402,9 @@ def next_step(clone: Clone, state: dict) -> str:
 
 def cmd_resume(clone: Clone, args) -> None:
     name = args.name or clone.from_cwd()
-    state = clone.load(name)
+    state = clone.load(name, finished=True)
     tree = Path(state["worktree"])
-    print(f"{name} ({state['kind']}), started {state['started']}")
+    print(f"{name} ({state['kind']}), started {state['started']}{', finished' if state.get('finished') else ''}")
     print(f"  worktree: {tree}{'' if tree.exists() else '  (missing)'}")
     if tree.exists():
         print(f"  branch:   {state['branch']} at {clone.head(tree)[:12]}, "
@@ -401,7 +417,7 @@ def cmd_resume(clone: Clone, args) -> None:
     for run in state["gates"]:
         print(f"  gate: {'passed' if run['passed'] else 'FAILED'} on {run['commit'][:12]} "
               f"(tree {run['tree'][:12]}) at {run['at']}, log {run['log']}")
-    journal = clone.items / name / "journal.md"
+    journal = clone.home(name) / "journal.md"
     if journal.exists():
         print("  journal, last lines:")
         for line in journal.read_text().splitlines()[-8:]:
@@ -658,7 +674,12 @@ def passing_review(clone: Clone, state: dict, head: str):
 
 def review_brief(clone: Clone, state: dict, head: str) -> str:
     name = state["name"]
-    text = (clone.items / name / "brief.md").read_text().split("## The work", 1)[-1].split("## How it ends")[0]
+    # What was asked is what the candidate's own roadmap says now, not what it said when the item started.
+    item = clone.roadmap_at(head).items.get(name) if state["kind"] == "item" else None
+    if item:
+        text = f"\n\n### {name} — {item.title}\n\n{item.text}"
+    else:
+        text = (clone.items / name / "brief.md").read_text().split("## The work", 1)[-1].split("## How it ends")[0]
     return f"""# Review: {name}
 
 You review {name} and change nothing: no edit, no commit, no push.  You
@@ -837,12 +858,17 @@ def cmd_promote(clone: Clone, args) -> None:
             note += f"\nReview: {member['name']} passed by {review['by']} at {review['at']}"
     # (read before main moves: a review is of the change against main)
     clone.take_token(args.name, "promotion")
-    if clone.remote:
-        git("push", clone.remote, f"{head}:refs/heads/{clone.main}", cwd=clone.main_checkout)
+    # The remote is the one main will name once the candidate has landed: a
+    # candidate that sets the project's remote is pushed to it.
+    remote = lib.load_config(Path(state["worktree"]), local=False)["project"]["remote"]
+    if remote:
+        git("push", remote, f"{head}:refs/heads/{clone.main}", cwd=clone.main_checkout)
     git("merge", "-q", "--ff-only", head, cwd=clone.main_checkout)
     git("notes", "--ref=gate", "add", "-f", "-m", note, head, cwd=clone.main_checkout)
-    if clone.remote:
-        git("push", clone.remote, "refs/notes/gate", cwd=clone.main_checkout, check=False)
+    if remote:
+        git("push", remote, "refs/notes/gate", cwd=clone.main_checkout, check=False)
+    else:
+        print(f"the project names no remote, so {clone.main} was not pushed anywhere")
     for member in members + ([{"name": args.name}] if state["kind"] == "batch" else []):
         member_state = clone.load(member["name"])
         member_state["promoted"] = {"commit": head, "via": args.name, "at": now()}
@@ -872,6 +898,8 @@ def finish_one(clone: Clone, state: dict) -> None:
     done = clone.items / "done"
     done.mkdir(parents=True, exist_ok=True)
     shutil.move(str(clone.items / name), str(done / name))
+    kept = done / name / "state.json"  # the logs and findings moved with it
+    kept.write_text(kept.read_text().replace(str(clone.items / name) + "/", str(done / name) + "/"))
     clone.dirty.discard(name)
     if clone.shared:
         clone.shared.retire(name, done / name)
@@ -899,9 +927,9 @@ def cmd_queue(clone: Clone, args) -> None:
 
 
 def cmd_report(clone: Clone, args) -> None:
-    state = clone.load(args.name)
+    state = clone.load(args.name, finished=True)
     tree = Path(state["worktree"])
-    head = clone.head(tree) if tree.exists() else "(worktree gone)"
+    head = clone.head(tree) if tree.exists() else (state.get("promoted") or {}).get("commit", "(worktree gone)")
     gates = [f"  gate {'passed' if run['passed'] else 'FAILED'} on {run['commit'][:12]}: "
              f"{'; '.join(run['commands'])}, log {run['log']}" for run in state["gates"]]
     promoted = state.get("promoted")
@@ -925,7 +953,7 @@ NOT DONE:
   (what the brief asked that you did not do, and what you did not verify)
 
 STATE:
-  {clone.items / args.name}; worktree {state['worktree']}
+  {clone.home(args.name)}; worktree {state['worktree']}{' (removed)' if state.get('finished') else ''}
 
 FRICTION:
   (what a newcomer could not have guessed, one line each; rows filed, by identity; or None)

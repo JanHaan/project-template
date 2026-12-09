@@ -4,6 +4,7 @@ main that moved, reserved numbers, and a batch."""
 from __future__ import annotations
 
 import json
+import pathlib
 import subprocess
 import sys
 import unittest
@@ -50,7 +51,14 @@ class Alone(TreeCase):
         self.assertFalse(tree.exists())
         self.assertEqual(run("git", "branch", "--list", "r1-10", cwd=self.root).stdout, "")
         self.assertIn("Next roadmap item: R1.20", self.item("status").stdout)
-        self.assertIn("R1.10 is finished", self.item("resume", "R1.10", check=False).stderr)
+        # A finished item can still be read, and its kept state names the kept files.
+        resumed = self.item("resume", "R1.10").stdout
+        self.assertIn("finished", resumed)
+        self.assertIn("next: nothing: it is finished", resumed)
+        self.assertIn(head[:12], self.item("report", "R1.10").stdout)
+        self.assertIn("R1.10 is finished", self.item("gate", "R1.10", check=False).stderr)
+        kept = json.loads((self.root / ".git/items/done/R1.10/state.json").read_text())
+        self.assertTrue(all(pathlib.Path(run["log"]).is_file() for run in kept["gates"]), kept["gates"])
 
     def test_a_failed_gate_is_recorded_and_refuses_promotion(self):
         self.item("start", "broken", "--work", "break a document")
@@ -71,6 +79,7 @@ class Alone(TreeCase):
         self.item("promote", "first")
         refused = self.item("promote", "second", check=False)
         self.assertIn("moved and is not an ancestor of the head", refused.stderr)
+        self.assertIn("main moved since this branch took it: `item.py merge-main second`", self.item("resume", "second").stdout)
         self.item("merge-main", "second")
         self.assertIn("no gate passed", self.item("promote", "second", check=False).stderr)
         self.item("gate", "second")
@@ -176,6 +185,7 @@ class Alone(TreeCase):
         self.assertIn("needs a passed review of this change (it changes guarded/file.txt", refused.stderr)
         self.assertIn("it needs a review", self.item("resume", "guarded").stdout)
         asked = self.item("review", "guarded")
+        self.assertIn("add guarded/file.txt", asked.stdout)  # named work: what its brief asked
         self.assertIn("You review guarded and change nothing", asked.stdout)
         self.assertIn("review is required", asked.stderr)
         self.assertIn("names its reviewer", self.item("review", "guarded", "--pass", check=False).stderr)
@@ -211,6 +221,11 @@ class Alone(TreeCase):
         self.complete("R1.10")
         self.item("gate", "R1.10")
         self.assertIn("the item says `Review: required`", self.item("promote", "R1.10", check=False).stderr)
+        tree = self.worktree("R1.10")  # the brief quotes the item as the candidate's roadmap has it now
+        (tree / "ROADMAP.md").write_text((tree / "ROADMAP.md").read_text().replace(
+            "It does the first thing.", "It does the first thing, as revised."))
+        self.commit(tree, "the item's text is revised")
+        self.assertIn("as revised", self.item("review", "R1.10").stdout)
         settings("all")
         self.item("start", "small", "--work", "add small.txt")
         (self.worktree("small") / "small.txt").write_text("small")
@@ -277,6 +292,22 @@ class Remote(TreeCase):
         self.assertIn("Gate: passed", run("git", "notes", "--ref=gate", "show", head, cwd=self.origin).stdout)
         self.item("finish", "mine")
         self.assertEqual(run("git", "branch", "--list", "mine", cwd=self.origin).stdout, "")
+
+
+    def test_a_candidate_that_sets_the_remote_is_pushed_to_it(self):
+        fresh = self.base / "fresh.git"
+        run("git", "init", "-q", "--bare", "-b", "main", fresh, cwd=self.base)
+        path = self.root / "process.toml"
+        path.write_text(path.read_text().replace('remote = "origin"', 'remote = ""'))
+        self.commit(self.root, "no remote yet")
+        run("git", "remote", "add", "later", fresh, cwd=self.root)
+        self.item("start", "wire", "--work", "name the remote")
+        tree = self.worktree("wire")
+        (tree / "process.toml").write_text((tree / "process.toml").read_text().replace('remote = ""', 'remote = "later"'))
+        head = self.commit(tree, "the project's remote")
+        self.item("gate", "wire")
+        self.item("promote", "wire")
+        self.assertEqual(run("git", "rev-parse", "refs/heads/main", cwd=fresh).stdout.strip(), head)
 
 
 class TwoClones(Remote):

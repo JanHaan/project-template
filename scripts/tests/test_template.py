@@ -60,6 +60,15 @@ class Template(TreeCase):
         self.assertIn("refs/process/items/first", refs)
         self.assertIn("refs/process/numbers", refs)
 
+    def test_init_says_how_to_finish_when_the_first_push_fails(self):
+        project = self.base / "product"
+        run("git", "clone", "-q", self.root, project, cwd=self.base)
+        started = run(sys.executable, "scripts/template.py", "init", "Product", "--origin", self.base / "nowhere.git",
+                      cwd=project)
+        self.assertIn("the push to it failed", started.stderr)
+        self.assertIn("git push -u origin main", started.stderr)
+        self.assertIn('remote = "origin"', (project / "process.toml").read_text())
+
     def test_a_question_title_gets_one_question_mark_and_an_unpinned_decision_is_accepted(self):
         run(sys.executable, "scripts/next_id.py", "--question", "--file", "--asked-by", "x", "--title", "Is it so?",
             cwd=self.root)

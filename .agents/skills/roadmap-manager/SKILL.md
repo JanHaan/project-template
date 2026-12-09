@@ -73,7 +73,8 @@ settled; it is not a log.
 
 Hand over when `manager.py event` says so, when you notice you are
 re-reading what you already handled, or before anything that ends the
-session. Write the handoff in [its form](handoff.md), then:
+session. Write the handoff in [its form](handoff.md), to a file under
+the checkout's `.scratch/` or to standard input, then:
 
 ```sh
 python3 scripts/manager.py handoff FILE            # or - for standard input
