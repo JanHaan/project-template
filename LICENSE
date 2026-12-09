@@ -1,0 +1,19 @@
+Project template
+Copyright (c) 2026 Jan Haan
+
+SPDX-License-Identifier: MIT OR Apache-2.0
+
+This repository is dual-licensed.  You may use it under the terms of either
+
+  * the MIT license, in LICENSE-MIT, or
+  * the Apache License, Version 2.0, in LICENSE-APACHE,
+
+at your option.  You need not comply with both; pick whichever one suits
+you.  The MIT option exists because Apache-2.0 is incompatible with GPLv2,
+so a GPLv2 project can take the MIT terms instead.
+
+These terms cover the template's own material: the process documents, the
+skills and the scripts.  A project started from the template is its
+maintainer's: replace this notice and the two licence files with the
+project's own, keeping this notice for the parts taken from the template
+as the chosen licence asks.
