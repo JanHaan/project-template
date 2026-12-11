@@ -49,9 +49,17 @@ def states(root: Path) -> list:
     return [json.loads(path.read_text()) for path in common.glob("items/**/state.json")]
 
 
+def kind_spec(root: Path, kind: str) -> tuple[str, str]:
+    if kind == "decision":
+        return lib.decision_prefix(lib.load_config(root, local=False)), lib.DECISION_DIR
+    if kind == "row":
+        return "SR-", lib.REGISTER_DIR
+    return "Q-", lib.QUESTION_DIR
+
+
 def allocate(root: Path, kind: str) -> str:
-    prefix, directory = KINDS[kind]
-    used = {lib.number(name) for name in lib.identities(root, directory)}
+    prefix, directory = kind_spec(root, kind)
+    used = {lib.number(name) for name in lib.identities(root, directory, prefix=prefix)}
     every = states(root)
     here = root.resolve()
     for state in every:
@@ -59,13 +67,13 @@ def allocate(root: Path, kind: str) -> str:
             low, high = state["reserved"][kind]
             free = [n for n in range(low, high + 1) if n not in used]
             if free:
-                return f"{prefix}-{free[0]}"
+                return f"{prefix}{free[0]}"
             print(f"next_id.py: {state['name']}'s block of {kind} numbers is used up; taking one above every block",
                   file=sys.stderr)
     try:
         common = Path(lib.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=root))
     except (lib.GitError, OSError):
-        return f"{prefix}-{max(used, default=0) + 1}"
+        return f"{prefix}{max(used, default=0) + 1}"
     with lib.locked(common):  # a number given out is claimed, so the next caller gets another
         top = max(used, default=0)
         for state in states(root):
@@ -79,7 +87,7 @@ def allocate(root: Path, kind: str) -> str:
             top = shared.reserve({kind: top - 1}, {kind: 1})[kind][0]
         taken[kind] = top
         (common / "items" / "claims.json").write_text(json.dumps(taken) + "\n")
-    return f"{prefix}-{top}"
+    return f"{prefix}{top}"
 
 
 def skeleton(root: Path, kind: str, identity: str, args) -> str:

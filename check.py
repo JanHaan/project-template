@@ -189,8 +189,8 @@ def check_questions(root, report):
             report.add(rel, 0, "a part is still `TODO`")
 
 
-def check_decisions(root, report):
-    for name in lib.identities(root, lib.DECISION_DIR):
+def check_decisions(root, config, report):
+    for name in lib.identities(root, lib.DECISION_DIR, prefix=lib.decision_prefix(config)):
         rel = f"{lib.DECISION_DIR}/{name}.md"
         text = (root / rel).read_text()
         heading = text.splitlines()[0] if text else ""
@@ -233,10 +233,11 @@ def check_spec(root, report):
             seen[number] = line
 
 
-def check_citations(root, files, roadmap, report):
-    rows = set(lib.identities(root, lib.REGISTER_DIR))
-    questions = set(lib.identities(root, lib.QUESTION_DIR))
-    decisions = set(lib.identities(root, lib.DECISION_DIR))
+def check_citations(root, config, files, roadmap, report):
+    rows = set(lib.identities(root, lib.REGISTER_DIR, prefix="SR-"))
+    questions = set(lib.identities(root, lib.QUESTION_DIR, prefix="Q-"))
+    decisions = set(lib.identities(root, lib.DECISION_DIR, prefix=lib.decision_prefix(config)))
+    decision_re = lib.decision_re(config)
     for name in files:
         if name in lib.GENERATED:
             continue
@@ -257,7 +258,7 @@ def check_citations(root, files, roadmap, report):
                     report.add(name, line, f"cites {identity}, which has no file: a row that has left is cited in a code span")
                 elif sort == "question" and identity not in questions:
                     report.add(name, line, f"cites {identity}, which has no file")
-            for identity in lib.DECISION_RE.findall(text):
+            for identity in decision_re.findall(text):
                 if identity not in decisions:
                     report.add(name, line, f"cites {identity}, which has no file under {lib.DECISION_DIR}/")
 
@@ -335,9 +336,9 @@ def run(root: Path, generate: bool = False) -> Report:
     roadmap = check_roadmap(root, config, report)
     check_register(root, config, roadmap, report)
     check_questions(root, report)
-    check_decisions(root, report)
+    check_decisions(root, config, report)
     check_spec(root, report)
-    check_citations(root, files, roadmap, report)
+    check_citations(root, config, files, roadmap, report)
     check_links(root, files, report)
     check_template_marks(root, files, report)
     return report

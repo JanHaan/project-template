@@ -453,6 +453,48 @@ class Batches(TreeCase):
         self.assertIn("left out second: it conflicts in shared.txt", added)
         self.assertEqual(run("git", "status", "--porcelain", cwd=self.worktree("batch-1")).stdout, "")
 
+    def test_batch_add_validates_every_member_before_merging_any(self):
+        self.item("start", "good", "--work", "add good.txt")
+        (self.worktree("good") / "good.txt").write_text("ok")
+        self.commit(self.worktree("good"), "add good.txt")
+        self.item("batch", "form", "batch-1", "--integrator", "the test")
+        refused = self.item("batch", "add", "batch-1", "good", "no-such-member", check=False)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("no running item, work or batch is named no-such-member", refused.stderr)
+        self.assertIn("no members", self.item("batch", "list").stdout)
+
+    def test_decision_prefix_without_hyphen_and_review_role_and_repeat_finish(self):
+        (self.root / "process.toml").write_text(
+            f'[gate]\ncommands = ["{sys.executable} check.py"]\nalone = []\n'
+            '[ids]\ndecision_prefix = "D"\n'
+            '[roles]\nitem = { tier = "standard", effort = "medium" }\n'
+            'review = { tier = "second", effort = "medium" }\n'
+            'verdict = { tier = "second", effort = "high" }\n'
+        )
+        run(sys.executable, "check.py", "--generate", cwd=self.root)
+        self.commit(self.root, "decision_prefix D and verdict role")
+        brief = self.item("start", "custom", "--work", "add custom.txt").stdout
+        self.assertIn("decisions D1 to D10", brief)
+        tree = self.worktree("custom")
+        self.assertEqual(self.next_id("--decision", cwd=tree).stdout.strip(), "D1")
+        (tree / "custom.txt").write_text("hello\n")
+        self.commit(tree, "add custom.txt")
+        asked = self.item("review", "custom", "--role", "verdict")
+        self.assertIn("## Diff summary", asked.stdout)
+        self.assertIn("custom.txt", asked.stdout)
+        self.assertIn("verdict role's model", asked.stderr)
+        self.item("gate", "custom")
+        self.item("promote", "custom")
+        # Simulate a prior done/custom directory so finish archives it instead of failing.
+        prior = self.root / ".git" / "items" / "done" / "custom"
+        prior.mkdir(parents=True, exist_ok=True)
+        (prior / "old.txt").write_text("prior")
+        self.item("finish", "custom")
+        self.assertTrue((prior / "state.json").exists())
+        archived = list((self.root / ".git" / "items" / "done").glob("custom-*"))
+        self.assertEqual(len(archived), 1)
+        self.assertEqual((archived[0] / "old.txt").read_text(), "prior")
+
 
 if __name__ == "__main__":
     unittest.main()

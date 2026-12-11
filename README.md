@@ -29,6 +29,7 @@ none of which remembers the last.
 | `scripts/template.py` | makes a fresh clone the project's own, and merges the template's later changes |
 | `scripts/sharedstate.py` | the token, the numbers and each item's state as refs on the remote, shared between clones |
 | `scripts/manager.py` | the roadmap manager's generations, ledger, handoffs and wait, kept outside any session |
+| `scripts/remote.py` | runs checks and commands on other machines over plain SSH (`[hosts]` in `process.local.toml`), syncing commits into detached remote worktrees |
 | `scripts/session_hook.py`, `.claude/settings.json`, `.codex/hooks.json`, `.agents/hooks.json` | tells a starting, resumed or cleared session where it stands |
 | `scripts/tests/` | controls for each refusal, and the tools run through real clones |
 | [`.agents/skills/change/`](.agents/skills/change/SKILL.md) | the skill that orders an item's steps, and the report form |

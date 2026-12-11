@@ -20,7 +20,7 @@ from pathlib import Path
 DEFAULTS = {
     "project": {"name": "project", "main": "main", "remote": ""},
     "process": {"batches": False},
-    "ids": {"block": 10},
+    "ids": {"block": 10, "decision_prefix": "D-"},
     "register": {
         "cap": 60,
         "age": 10,
@@ -44,7 +44,7 @@ DEFAULTS = {
 # What a host may set in its untracked process.local.toml: which model a
 # tier is and how agents are launched.  Anything else there is refused,
 # since a rule that is not in the tree is not a rule a reader can see.
-LOCAL_TABLES = {"tiers": None, "launch": None, "manager": {"launch"}}
+LOCAL_TABLES = {"tiers": None, "launch": None, "manager": {"launch"}, "hosts": None}
 
 
 class ConfigError(RuntimeError):
@@ -95,8 +95,8 @@ def load_config(root: Path, local: bool = True) -> dict:
                 if table not in LOCAL_TABLES or extra:
                     what = f"[{table}]" + (f" {', '.join(sorted(extra))}" if table in LOCAL_TABLES else "")
                     raise ConfigError(
-                        f"process.local.toml sets {what}: a host's own file may set only [tiers], [launch] and "
-                        f"[manager] launch; everything else is the tree's, in process.toml")
+                        f"process.local.toml sets {what}: a host's own file may set only [tiers], [launch], [hosts] "
+                        f"and [manager] launch; everything else is the tree's, in process.toml")
                 config.setdefault(table, {}).update(values)
     return config
 
@@ -188,8 +188,19 @@ class GitError(RuntimeError):
     pass
 
 
+def decision_prefix(config: dict | None = None) -> str:
+    return (config or DEFAULTS).get("ids", {}).get("decision_prefix", "D-")
+
+
+def decision_re(config: dict | None = None) -> re.Pattern:
+    return re.compile(rf"\b{re.escape(decision_prefix(config))}\d+\b")
+
+
 def number(identity: str) -> int:
-    return int(identity.rsplit("-", 1)[1])
+    match = re.search(r"(\d+)$", identity)
+    if not match:
+        raise ValueError(f"no number in identity {identity!r}")
+    return int(match.group(1))
 
 
 def prose_lines(text: str):
@@ -476,11 +487,12 @@ def question_parts(text: str) -> dict:
     }
 
 
-def identities(root: Path, directory: str) -> list:
+def identities(root: Path, directory: str, prefix: str | None = None) -> list:
     folder = root / directory
     if not folder.is_dir():
         return []
-    names = [path.stem for path in folder.glob("*.md") if re.fullmatch(r"[A-Z]+-\d+", path.stem)]
+    pattern = re.compile(rf"{re.escape(prefix)}\d+") if prefix else re.compile(r"[A-Z]+-?\d+")
+    names = [path.stem for path in folder.glob("*.md") if pattern.fullmatch(path.stem)]
     return sorted(names, key=number)
 
 
@@ -529,6 +541,7 @@ def render_register(root: Path) -> str:
 
 
 def render_decisions(root: Path) -> str:
+    config = load_config(root, local=False)
     out = [
         "# Decisions",
         "",
@@ -540,7 +553,7 @@ def render_decisions(root: Path) -> str:
         "| Decision | Title | Standing |",
         "| --- | --- | --- |",
     ]
-    for name in identities(root, DECISION_DIR):
+    for name in identities(root, DECISION_DIR, prefix=decision_prefix(config)):
         text = (root / DECISION_DIR / f"{name}.md").read_text()
         heading = text.splitlines()[0] if text else ""
         superseded = labelled(text, "Superseded by:")

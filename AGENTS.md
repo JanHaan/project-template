@@ -28,6 +28,7 @@ python3 scripts/item.py resume ITEM      # where an item stands, after any reope
 python3 scripts/next_id.py --help        # decision, row and question numbers
 python3 scripts/manager.py brief         # the roadmap manager's starting context
 python3 scripts/item.py review ITEM      # what a reviewer of the item is asked
+python3 scripts/remote.py list           # SSH peers configured in process.local.toml
 python3 scripts/template.py update       # merge the template's later changes
 ```
 

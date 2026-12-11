@@ -29,6 +29,7 @@ families = ["Product", "Quality", "Usability", "Process"]
 
 [ids]
 block = 10             # numbers of each kind reserved for an item at its start
+decision_prefix = "D-" # prefix of decision ids under docs/decisions/ (e.g. "D-" or "D")
 
 [budgets]
 agents = 24576         # bytes of AGENTS.md

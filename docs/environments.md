@@ -196,6 +196,28 @@ For an orchestrator that starts agents from a command line, set
 `manager.launch` to that command, with `{prompt}` for the file holding
 the first message and `{cwd}` for the main checkout.
 
+## Single-host agents with SSH
+
+Running all agents on one host and reaching other machines (a Mac, a
+hardware rig, another architecture) over plain SSH avoids cross-host
+agent plugins and remote state synchronization. Declare each peer under
+`[hosts.<name>]` in the untracked `process.local.toml` (see
+`process.local.toml.example`), then use `scripts/remote.py`:
+
+```sh
+python3 scripts/remote.py list
+python3 scripts/remote.py check mac
+python3 scripts/remote.py run mac --sync -- ./scripts/test-darwin.sh
+python3 scripts/remote.py clean mac
+```
+
+`--sync` pushes the local commit to `refs/remote-run/<tag>` on the
+remote checkout using Git's delta transfer, checks it out detached in a
+sibling worktree there (`<checkout>-remote-<tag>`), verifies that the
+remote `HEAD` matches the local commit, runs the command inside it, and
+returns the remote exit status unchanged. The remote host's own main
+branch and working tree are left untouched.
+
 ## Models on this host
 
 Copy `process.local.toml.example` to `process.local.toml` in the main

@@ -219,9 +219,10 @@ class Clone:
 # -------------------------------------------------------------- numbers
 
 
-def highest_at(clone: Clone, ref: str, directory: str) -> int:
+def highest_at(clone: Clone, ref: str, directory: str, prefix: str | None = None) -> int:
     listed = git("ls-tree", "--name-only", f"{ref}:{directory}", cwd=clone.main_checkout, check=False)
-    numbers = [int(m.group(1)) for m in re.finditer(r"^[A-Z]+-(\d+)\.md$", listed, re.M)]
+    pattern = rf"^{re.escape(prefix)}(\d+)\.md$" if prefix else r"^[A-Z]+-?(\d+)\.md$"
+    numbers = [int(m.group(1)) for m in re.finditer(pattern, listed, re.M)]
     return max(numbers, default=0)
 
 
@@ -229,9 +230,10 @@ def reserve(clone: Clone, base: str) -> dict:
     """A block of each kind of number that no other item of the clone,
     running or finished, holds and the base does not use."""
     size = clone.config["ids"]["block"]
+    prefixes = {"decision": lib.decision_prefix(clone.config), "row": "SR-", "question": "Q-"}
     tops = {}
     for kind, directory in KINDS_OF_ID.items():
-        top = highest_at(clone, base, directory)
+        top = highest_at(clone, base, directory, prefix=prefixes[kind])
         for state in clone.every_state():
             top = max(top, state.get("reserved", {}).get(kind, [0, 0])[1])
         tops[kind] = max(top, lib.claims(clone.common).get(kind, 0))
@@ -256,6 +258,7 @@ def brief(clone: Clone, state: dict, text: str) -> str:
         if alone else
         "report its branch and head; a batch takes it, and you leave the branch alone from then on"
     )
+    dprefix = lib.decision_prefix(clone.config)
     return f"""# Brief: {state['name']}
 
 You carry {state['name']} from here to its report.  Read AGENTS.md, then
@@ -265,7 +268,7 @@ of what you need, and nothing in another conversation is.
 - Worktree: {state['worktree']}  (work only here)
 - Branch: {state['branch']}, from {state['base']}
   Check first: `git merge-base HEAD {state['base']}` prints that commit.
-- Reserved numbers: decisions D-{reserved['decision'][0]} to D-{reserved['decision'][1]}, rows SR-{reserved['row'][0]} to SR-{reserved['row'][1]}, questions Q-{reserved['question'][0]} to Q-{reserved['question'][1]};
+- Reserved numbers: decisions {dprefix}{reserved['decision'][0]} to {dprefix}{reserved['decision'][1]}, rows SR-{reserved['row'][0]} to SR-{reserved['row'][1]}, questions Q-{reserved['question'][0]} to Q-{reserved['question'][1]};
   `python3 scripts/next_id.py` gives them out.
 - Running beside you: {', '.join(beside) or 'nothing'}.  Coordinate shared ground with its owner.
 - State and journal: {clone.items / state['name']}
@@ -577,9 +580,10 @@ def cmd_batch(clone: Clone, args) -> None:
     if not clone.clean(tree):
         raise Refusal(f"{tree} has uncommitted changes")
     if args.action == "add":
-        for name in args.members:
+        # Validate every member name before merging any, so a bad operand never leaves a partial merge.
+        loaded = [(name, clone.load(name)) for name in args.members]
+        for name, member in loaded:
             reason = None
-            member = clone.load(name)
             member_tree = Path(member["worktree"])
             head = clone.head(member_tree)
             alone = clone.gates_alone(member)
@@ -683,6 +687,8 @@ def review_brief(clone: Clone, state: dict, head: str) -> str:
         text = f"\n\n### {name} — {item.title}\n\n{item.text}"
     else:
         text = (clone.items / name / "brief.md").read_text().split("## The work", 1)[-1].split("## How it ends")[0]
+    diff_stat = git("diff", "--stat", f"{clone.main}...{head}", cwd=clone.main_checkout, check=False)
+    stat_block = f"\n\n## Diff summary\n\n```text\n{diff_stat}\n```" if diff_stat else ""
     return f"""# Review: {name}
 
 You review {name} and change nothing: no edit, no commit, no push.  You
@@ -690,7 +696,7 @@ did not write it, and its author's reasoning is not evidence; the tree is.
 
 - Worktree: {state['worktree']}, branch {state['branch']} at {head}
 - The change: `git diff {clone.main}...{head}`
-- The author's journal and report: {clone.items / name}
+- The author's journal and report: {clone.items / name}{stat_block}
 
 ## What was asked
 {text.rstrip()}
@@ -735,11 +741,16 @@ def cmd_review(clone: Clone, args) -> None:
         words = review_brief(clone, state, head)
         path = clone.items / args.name / "review-brief.md"
         path.write_text(words)
-        tier, model, effort = lib.role_model(clone.config, "review")
+        role = args.role or "review"
+        try:
+            tier, model, effort = lib.role_model(clone.config, role)
+        except KeyError:
+            raise Refusal(f"no role `{role}`; process.toml's [roles] has: "
+                          + ", ".join(clone.config.get("roles", {}))) from None
         print(words)
         reason = review_reason(clone, state, head)
         print(f"review {'is required: ' + reason if reason else 'is not required for this change'}; the reviewer runs "
-              f"on the review role's model: {model or 'tier ' + tier + ' (not set on this host)'}, effort {effort}",
+              f"on the {role} role's model: {model or 'tier ' + tier + ' (not set on this host)'}, effort {effort}",
               file=sys.stderr)
         if args.launch:
             template = clone.config["launch"]["review"]
@@ -907,13 +918,22 @@ def finish_one(clone: Clone, state: dict) -> None:
     clone.note(name, "finished: worktree and branch removed")
     done = clone.items / "done"
     done.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(clone.items / name), str(done / name))
-    kept = done / name / "state.json"  # the logs and findings moved with it
-    kept.write_text(kept.read_text().replace(str(clone.items / name) + "/", str(done / name) + "/"))
+    target = done / name
+    if target.exists():
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        archived = done / f"{name}-{stamp}"
+        counter = 1
+        while archived.exists():
+            archived = done / f"{name}-{stamp}-{counter}"
+            counter += 1
+        shutil.move(str(target), str(archived))
+    shutil.move(str(clone.items / name), str(target))
+    kept = target / "state.json"  # the logs and findings moved with it
+    kept.write_text(kept.read_text().replace(str(clone.items / name) + "/", str(target) + "/"))
     clone.dirty.discard(name)
     if clone.shared:
-        clone.shared.retire(name, done / name)
-    print(f"{name} finished; its state is kept in {done / name}")
+        clone.shared.retire(name, target)
+    print(f"{name} finished; its state is kept in {target}")
 
 
 def cmd_finish(clone: Clone, args) -> None:
@@ -1042,7 +1062,7 @@ def main() -> int:
     p = sub.add_parser("finish"); p.add_argument("name")
     p = sub.add_parser("queue"); p.add_argument("--release")
     p = sub.add_parser("review"); p.add_argument("name"); p.add_argument("--by"); p.add_argument("--findings"); p.add_argument("--commit")
-    p.add_argument("--launch", action="store_true")
+    p.add_argument("--launch", action="store_true"); p.add_argument("--role", default="review")
     p.add_argument("--pass", dest="passed", action="store_const", const=True)
     p.add_argument("--fail", dest="passed", action="store_const", const=False)
     p = sub.add_parser("report"); p.add_argument("name")

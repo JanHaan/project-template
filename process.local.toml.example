@@ -1,6 +1,6 @@
 # Copy to process.local.toml, which Git ignores: what depends on this
-# host's subscriptions and orchestrator stays out of the repository.
-# Only these may be set here: [tiers], [launch] and [manager] launch.
+# host's subscriptions, orchestrator and SSH peers stays out of the repository.
+# Only these may be set here: [tiers], [launch], [hosts] and [manager] launch.
 # Every other setting is the project's and goes in process.toml; the
 # tools refuse it here.
 
@@ -29,3 +29,17 @@ second = ""            # another provider's model, for reviews
 
 [manager]
 # launch = "env -u PASEO_AGENT_CWD -u PASEO_WORKSPACE_ID -u PASEO_AGENT_ID paseo run --no-wait --cwd {cwd} --env ROADMAP_MANAGER=1 --provider {model} --thinking {effort} --title 'Roadmap manager, generation {generation}' \"$(cat {prompt})\""
+
+# Remote machines reached over plain SSH from this host via `scripts/remote.py`.
+# Agents stay on this host and run target-specific checks or hardware tools on
+# peers without cross-host agent orchestration.
+#
+# [hosts.mac]
+# ssh = "mac"                  # SSH target or ~/.ssh/config alias
+# checkout = "~/src/project"   # repository checkout on that host (for --sync and default cwd)
+# ssh_args = ["-o", "ServerAliveInterval=30"]
+# env = "eval \"$(/opt/homebrew/bin/brew shellenv)\""
+#
+# [hosts.rig]
+# ssh = "rig"
+# checkout = "~/src/project"
