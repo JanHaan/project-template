@@ -259,6 +259,28 @@ class Alone(TreeCase):
         self.item("promote", "R1.10", "--maintainer")
 
 
+    def test_new_work_item_is_not_ready_to_promote_and_stalled_lists_idle_items(self):
+        # First land a gated change on main so main itself carries a passing gate note.
+        self.item("start", "first", "--work", "add first.txt")
+        tree = self.worktree("first")
+        (tree / "first.txt").write_text("first")
+        self.commit(tree, "add first.txt")
+        self.item("gate", "first")
+        self.item("promote", "first")
+        self.item("finish", "first")
+
+        # A freshly started --work item at main's commit must not say `promote`.
+        self.item("start", "fresh", "--work", "add fresh.txt")
+        status = self.item("resume", "fresh").stdout
+        self.assertIn("no commits yet", status)
+        self.assertNotIn("item.py promote", status)
+
+        self.assertEqual(self.item("stalled", "--minutes", "60").returncode, 0)
+        stalled = self.item("stalled", "--minutes", "0", check=False)
+        self.assertEqual(stalled.returncode, 1)
+        self.assertIn("fresh", stalled.stdout)
+
+
 class Remote(TreeCase):
     def setUp(self):
         super().setUp()

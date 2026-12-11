@@ -171,6 +171,36 @@ class Generations(TreeCase):
             self.assertEqual(result.returncode, 0, name + result.stderr)
             self.assertIn("this directory is an item's worktree", result.stdout, name)
 
+        # Antigravity (agy) runs .agents/hooks.json from .agents/ and requires strict protojson injectSteps.
+        agy_spec = json.loads((self.root / ".agents/hooks.json").read_text())["project-session-context"]["SessionStart"][0]
+        agy_env = {**ENV, "PATH": os.path.dirname(sys.executable) + os.pathsep + ENV["PATH"]}
+        agy_event = json.dumps({"cwd": str(tree), "hookEventName": "SessionStart"})
+        agy_run = subprocess.run(agy_spec["command"], shell=True, cwd=tree / ".agents", env=agy_env,
+                                 text=True, capture_output=True, input=agy_event)
+        self.assertEqual(agy_run.returncode, 0, agy_run.stderr)
+        payload = json.loads(agy_run.stdout)
+        self.assertIn("this directory is an item's worktree", payload["injectSteps"][0]["systemMessage"]["systemMessage"])
+        silent = subprocess.run(agy_spec["command"], shell=True, cwd=self.root / ".agents", env=agy_env,
+                                text=True, capture_output=True,
+                                input=json.dumps({"cwd": str(self.root), "hookEventName": "SessionStart"}))
+        self.assertEqual(silent.returncode, 0, silent.stderr)
+        self.assertEqual(json.loads(silent.stdout), {})
+
+    def test_wait_ignores_existing_main_questions_copied_into_worktrees(self):
+        self.manager("begin")
+        self.manager("wait", "--timeout", "0.3", check=False)
+        self.item("start", "extra", "--work", "add extra.txt")
+        woke = self.manager("wait", "--forever").stdout
+        self.assertIn("items/extra/state.json", woke)
+        self.assertNotIn("Q-1.md", woke)
+
+        # A brand-new question in the worktree (not on main) DOES wake the manager.
+        tree = self.worktree("extra")
+        run(sys.executable, "scripts/next_id.py", "--question", "--file", "--asked-by", "extra",
+            "--title", "Should extra do X", cwd=tree)
+        woke_q = self.manager("wait", "--forever").stdout
+        self.assertIn("Q-", woke_q)
+
 
 if __name__ == "__main__":
     unittest.main()

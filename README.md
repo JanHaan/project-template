@@ -15,7 +15,7 @@ none of which remembers the last.
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | the guide every agent reads first; `CLAUDE.md` is a symlink to it |
 | [`docs/process.md`](docs/process.md) | the process: records, authority, the loop, the gate, batches, questions, the register, and when to adopt each part |
-| [`docs/environments.md`](docs/environments.md) | how to get going under Claude Code, Codex, Paseo or another harness |
+| [`docs/environments.md`](docs/environments.md) | how to get going under Claude Code, Codex, Antigravity (`agy`), Paseo or another harness |
 | [`ROADMAP.md`](ROADMAP.md) | the sole list of open work, and the forms of an item, a register row and a question |
 | [`roadmap/`](roadmap/register.md) | the register rows, the maintainer's questions and the inputs decisions cite |
 | [`SPEC.md`](SPEC.md) | the normative statement of what the product does |
@@ -29,7 +29,7 @@ none of which remembers the last.
 | `scripts/template.py` | makes a fresh clone the project's own, and merges the template's later changes |
 | `scripts/sharedstate.py` | the token, the numbers and each item's state as refs on the remote, shared between clones |
 | `scripts/manager.py` | the roadmap manager's generations, ledger, handoffs and wait, kept outside any session |
-| `scripts/session_hook.py`, `.claude/settings.json`, `.codex/hooks.json` | tells a starting, resumed or cleared session where it stands |
+| `scripts/session_hook.py`, `.claude/settings.json`, `.codex/hooks.json`, `.agents/hooks.json` | tells a starting, resumed or cleared session where it stands |
 | `scripts/tests/` | controls for each refusal, and the tools run through real clones |
 | [`.agents/skills/change/`](.agents/skills/change/SKILL.md) | the skill that orders an item's steps, and the report form |
 | [`.agents/skills/roadmap-manager/`](.agents/skills/roadmap-manager/SKILL.md) | the skill for the session that runs the roadmap, and the handoff form; both skills are aliased for Claude Code under `.claude/skills/` |

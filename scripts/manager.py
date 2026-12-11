@@ -123,12 +123,19 @@ class Manager:
         for pattern in patterns:
             for path in self.items.glob(pattern):
                 watched[str(path.relative_to(self.common))] = path.stat().st_mtime_ns
-        trees = [self.main_checkout] + [
-            Path(json.loads(path.read_text())["worktree"]) for path in self.items.glob("*/state.json")]
-        for tree in trees:
+        main_questions = {}
+        for path in (self.main_checkout / lib.QUESTION_DIR).glob("Q-*.md"):
+            state = "answered" if lib.question_parts(path.read_text())["answered"] else "open"
+            main_questions[path.name] = state
+            watched[f"{self.main_checkout.name}/{path.name}"] = state
+        for state_file in self.items.glob("*/state.json"):
+            tree = Path(json.loads(state_file.read_text())["worktree"])
+            if not tree.exists():
+                continue
             for path in (tree / lib.QUESTION_DIR).glob("Q-*.md"):
-                answered = lib.question_parts(path.read_text())["answered"]
-                watched[f"{tree.name}/{path.name}"] = "answered" if answered else "open"
+                state = "answered" if lib.question_parts(path.read_text())["answered"] else "open"
+                if main_questions.get(path.name) != state:
+                    watched[f"{tree.name}/{path.name}"] = state
         return watched
 
     def changes(self, record: bool) -> list:
@@ -269,17 +276,18 @@ def cmd_read(manager: Manager, args) -> None:
 
 def cmd_wait(manager: Manager, args) -> None:
     manager.require()
-    deadline = time.monotonic() + args.timeout
+    deadline = None if (args.forever or args.timeout <= 0) else time.monotonic() + args.timeout
     while True:
         found = manager.changes(record=False)
         if found:
             manager.changes(record=True)
             print("\n".join(found))
             return
-        if time.monotonic() >= deadline:
+        if deadline is not None and time.monotonic() >= deadline:
             print(f"nothing changed in {args.timeout} s")
             raise SystemExit(124)
-        time.sleep(min(5, max(0.2, deadline - time.monotonic())))
+        step = 5 if deadline is None else min(5, max(0.2, deadline - time.monotonic()))
+        time.sleep(step)
 
 
 def cmd_handoff(manager: Manager, args) -> None:
@@ -344,6 +352,7 @@ def main() -> int:
     p = sub.add_parser("event"); p.add_argument("text", nargs="+")
     p = sub.add_parser("read"); p.add_argument("names", nargs="+")
     p = sub.add_parser("wait"); p.add_argument("--timeout", type=float, default=270)
+    p.add_argument("--forever", action="store_true")
     p = sub.add_parser("handoff"); p.add_argument("file"); p.add_argument("--launch", action="store_true")
     sub.add_parser("status")
     sub.add_parser("end")

@@ -114,7 +114,8 @@ def skeleton(root: Path, kind: str, identity: str, args) -> str:
     return (
         f"# {identity} — {args.title or 'TODO the rule in a few words'}\n\n"
         f"Decided {today}.\n\n"
-        "**Decision:** TODO the rule, stated so that it can be checked.\n\n"
+        "**Decision:** TODO the rule, stated so that it can be checked (do not cite item or row numbers here; "
+        "check.py refuses them outside ROADMAP.md).\n\n"
         "**Alternative:** TODO what was not chosen, and why.\n\n"
         "**Pinned by:** TODO the test or check that holds it, as a path in backticks and in the tree by this\n"
         "commit; or the words not pinned: and why nothing can hold it.\n"

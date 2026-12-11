@@ -1,7 +1,7 @@
 # Getting going in each environment
 
 How to run the [process](process.md) under each agent harness and
-orchestrator: a shell, Claude Code, Codex, Paseo. The process itself is the same everywhere: the scripts and
+orchestrator: a shell, Claude Code, Codex, Antigravity (`agy`), Paseo. The process itself is the same everywhere: the scripts and
 the files on disk carry it, and an environment only decides how a session
 is started and how it learns where it stands.
 
@@ -106,6 +106,31 @@ hook is skipped without a word in the session.
 - `AGENTS.md` is held under 24 KiB so that it fits Codex's default
   instruction budget with room for a host's own instructions.
 
+## Antigravity (`agy`)
+
+It reads `AGENTS.md`, discovers both skills under `.agents/skills/`, and
+runs the session hook from `.agents/hooks.json` (which calls
+`scripts/session_hook.py --format agy` and returns `injectSteps` JSON on
+`SessionStart`).
+
+- **An item.** After `python3 scripts/item.py start R1.10`, start a
+  session in the item's worktree with the brief as its prompt,
+  interactively (`-i`) or headless (`-p`):
+
+  ```sh
+  cd ../project-r1-10 && agy -p --mode auto --model MODEL --effort medium \
+      "$(cat "$(git rev-parse --git-common-dir)/items/R1.10/brief.md")"
+  ```
+
+- **The manager.** `ROADMAP_MANAGER=1 agy` in the main checkout, then
+  `python3 scripts/manager.py begin` and the `roadmap-manager` skill.
+  When handing over, `paseo-hubbish`'s `reset_self` is Claude-only, so
+  an `agy` manager hands over by starting a successor (`manager.py
+  handoff FILE --launch`, or `create_agent`) or opening a new
+  conversation with the brief file.
+- **Under Paseo.** Pass `--provider antigravity/MODEL --thinking EFFORT
+  --mode auto` (or `provider: "antigravity"` to `create_agent`).
+
 ## Paseo
 
 Paseo's own CLI is enough; no plugin is needed.
@@ -114,36 +139,45 @@ Paseo's own CLI is enough; no plugin is needed.
   worktree with the brief as its prompt:
 
   ```sh
-  paseo run --no-wait --cwd ../project-r1-10 --title R1.10 \
+  env -u PASEO_AGENT_CWD -u PASEO_WORKSPACE_ID -u PASEO_AGENT_ID \
+      paseo run --no-wait --cwd ../project-r1-10 --title R1.10 \
       "$(cat "$(git rev-parse --git-common-dir)/items/R1.10/brief.md")"
   ```
 
   A new agent without `--cwd` shares the caller's checkout and isolates
-  nothing. Started from inside another Paseo agent, check the new agent's
-  directory with `paseo inspect ID`: the caller's own `PASEO_AGENT_CWD`,
-  `PASEO_WORKSPACE_ID` and `PASEO_AGENT_ID` can win over `--cwd`, and
-  `env -u` on the three before `paseo run` avoids it.
+  nothing. Started from inside another Paseo agent, the caller's own
+  `PASEO_AGENT_CWD`, `PASEO_WORKSPACE_ID` and `PASEO_AGENT_ID` win over
+  `--cwd` unless unset as above; check the new agent's directory with
+  `paseo inspect ID`. Unsetting `PASEO_AGENT_ID` detaches the agent so
+  it is not grouped as a subagent and sends no notifications. Where the
+  Paseo MCP is loaded, `create_agent` with `cwd: WORKTREE` both isolates
+  the worktree and keeps the parent link and notifications.
 - **The manager.** Start it as an agent in the main checkout with
   `--env ROADMAP_MANAGER=1` and the prompt "Run `python3
   scripts/manager.py begin` and follow the roadmap-manager skill." Set
-  `process.toml`'s `manager.launch` to the `paseo run` line given there
-  as a comment; `manager.py handoff FILE --launch` then starts each next
-  generation as a new agent, and the old one ends.
-- **Waiting.** The manager runs `python3 scripts/manager.py wait` rather
-  than relying on being notified: a successor has a new agent id, and the
-  agents its predecessor started do not know it.
+  `process.local.toml`'s `[manager] launch` to the `paseo run` line
+  given in `process.local.toml.example`; `manager.py handoff FILE
+  --launch` then starts each next generation as a new agent, and the old
+  one ends.
+- **Waiting.** The manager runs `python3 scripts/manager.py wait --forever`
+  in the background rather than relying on notifications alone: a
+  successor has a new agent id, and notifications from background-work
+  waits are progress lines rather than reports.
 
 ## Paseo with an in-place reset tool
 
 Where the orchestrator gives an agent a tool that replaces its own
 conversation and keeps its identity, as the `paseo-hubbish` plugin's
-`reset_self` does, use it for the manager's handover instead of a
-successor agent: run `python3 scripts/manager.py handoff FILE`, then call
-the reset with the content of the brief file that command names. The
-agent id stays, so the agents it started keep notifying it. Treat a
-notification as a reason to look and `manager.py wait` and the reports on
-disk as what happened. Agents on other hosts are created with an explicit
-`cwd` in that host's own clone.
+`reset_self` does (Claude agents only), use it for the manager's
+handover instead of a successor agent: run `python3 scripts/manager.py
+handoff FILE`, then call the reset with the content of the brief file
+that command names. The agent id stays, so the agents it started keep
+notifying it. Treat a notification as a reason to look and
+`manager.py wait` and the reports on disk as what happened. Agents on
+other hosts are created with an explicit `cwd` in that host's own clone.
+Where the `asyncquestions` MCP (`ask_async`) is loaded, agents also post
+maintainer questions to the inbox with `ref` set to the `Q-N` id while
+keeping `roadmap/questions/Q-N.md` as the repository record.
 
 ## Another harness
 

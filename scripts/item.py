@@ -35,6 +35,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -393,6 +394,8 @@ def next_step(clone: Clone, state: dict) -> str:
         item = lib.parse_roadmap((tree / lib.ROADMAP).read_text(), clone.config).items.get(name)
         if item and item.status != "complete":
             return "work, then close the item by docs/process.md's checklist and commit it complete"
+    if head == state["base"]:
+        return "no commits yet: finish and commit the work"
     if review_reason(clone, state, head) and not passing_review(clone, state, head):
         return f"committed complete; it needs a review: `item.py review {name}`"
     if clone.config["process"]["batches"] and not clone.gates_alone(state):
@@ -985,6 +988,43 @@ def cmd_model(clone: Clone, args) -> None:
         print("no tier names a model here: copy process.local.toml.example to process.local.toml", file=sys.stderr)
 
 
+def item_last_activity(clone: Clone, state: dict) -> float:
+    """Newest modification time across the item's state files and worktree."""
+    mtimes = []
+    home = clone.home(state["name"])
+    for path in home.rglob("*"):
+        if path.is_file():
+            mtimes.append(path.stat().st_mtime)
+    tree = Path(state["worktree"])
+    if tree.exists():
+        mtimes.append(tree.stat().st_mtime)
+        try:
+            git_dir = Path(lib.git("rev-parse", "--path-format=absolute", "--git-dir", cwd=tree))
+            for name in ("index", "HEAD"):
+                p = git_dir / name
+                if p.exists():
+                    mtimes.append(p.stat().st_mtime)
+        except lib.GitError:
+            pass
+    return max(mtimes) if mtimes else 0.0
+
+
+def cmd_stalled(clone: Clone, args) -> None:
+    now = time.time()
+    cutoff = args.minutes * 60.0
+    stalled = []
+    for state in clone.live():
+        idle = now - item_last_activity(clone, state)
+        if idle >= cutoff:
+            stalled.append((state["name"], idle, next_step(clone, state)))
+    if not stalled:
+        print(f"no running item has been idle for {args.minutes:g} min or more")
+        return
+    for name, idle, nxt in stalled:
+        print(f"{name:<14} idle {idle / 60:.0f} min  next: {nxt}")
+    raise SystemExit(1)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1007,6 +1047,7 @@ def main() -> int:
     p.add_argument("--fail", dest="passed", action="store_const", const=False)
     p = sub.add_parser("report"); p.add_argument("name")
     p = sub.add_parser("model"); p.add_argument("role", nargs="?")
+    p = sub.add_parser("stalled"); p.add_argument("--minutes", type=float, default=60)
     args = parser.parse_args()
     clone = None
     try:

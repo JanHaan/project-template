@@ -29,7 +29,11 @@ the next step. Check that `pwd` and the branch are the brief's.
 2. **Work** only in the worktree. Run the exact tests for what the change
    touches, in one invocation. Note each decision and finding as you make
    it, `item.py note ITEM TEXT`. Take numbers from
-   `python3 scripts/next_id.py`.
+   `python3 scripts/next_id.py`. When you file a question for the
+   maintainer and your harness has `ask_async`, post it there too
+   (`ref`: the `Q-N` id, link to the file, `mode`: `blocked` or
+   `proceeding`) and withdraw it if settled another way; the file under
+   `roadmap/questions/` stays the record.
 3. **Close** by [the checklist](../../../docs/process.md#closing-an-item):
    the specification, the decisions, the capability inventory, the
    register rows met, settled and filed, the questions, the status and
